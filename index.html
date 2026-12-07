@@ -1,0 +1,453 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Тренажер рахунків</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one centered column. Setup is a grid of class tiles; the quiz is a single ledger card with a large account number and a double-ruled answer line, like a total line in a book. */
+:root {
+  --bg: #f4f7f6;
+  --surface: #ffffff;
+  --fg: #13201b;
+  --muted: #5b6b65;
+  --line: #d8e0dc;
+  --accent: #0e5a48;
+  --accent-fg: #ffffff;
+  --accent-soft: #e3f0eb;
+  --ok: #17744a;
+  --bad: #b3261e;
+  --knob: #ffffff;
+  --font-text: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-num: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1412; --surface: #141d1a; --fg: #e7eeeb; --muted: #8fa19a; --line: #25322e;
+    --accent: #58c9a2; --accent-fg: #06231a; --accent-soft: #16312a;
+    --ok: #5fcf93; --bad: #ff8f86; --knob: #e7eeeb;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1412; --surface: #141d1a; --fg: #e7eeeb; --muted: #8fa19a; --line: #25322e;
+  --accent: #58c9a2; --accent-fg: #06231a; --accent-soft: #16312a;
+  --ok: #5fcf93; --bad: #ff8f86; --knob: #e7eeeb;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-text);
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 0;
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.app { max-width: 720px; margin: 0 auto; min-width: 0; }
+.top {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  margin-bottom: 32px; color: var(--muted);
+  font-family: var(--font-num); font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+}
+h1 { font-size: clamp(28px, 6vw, 38px); line-height: 1.15; font-weight: 600; letter-spacing: -.01em; margin: 0 0 8px; text-wrap: balance; }
+h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 0; }
+.lead { color: var(--muted); margin: 0 0 28px; max-width: 46ch; }
+.section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.link { background: none; border: 0; color: var(--accent); font: inherit; font-size: 14px; cursor: pointer; padding: 6px 0; text-decoration: underline; text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-bottom: 28px; }
+.tile {
+  position: relative; text-align: left; display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 112px;
+  padding: 14px 14px 12px; background: var(--surface); color: var(--fg);
+  border: 1.5px solid var(--line); border-radius: 10px; font: inherit; cursor: pointer;
+  transition: border-color .12s, background .12s;
+}
+.tile:hover { border-color: var(--muted); }
+.tile[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.tile::after { content: ""; position: absolute; top: 12px; right: 12px; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line); }
+.tile[aria-pressed="true"]::after { content: "✓"; display: grid; place-items: center; background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-size: 11px; font-weight: 700; }
+.tile-n { font-family: var(--font-num); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.tile-name { font-weight: 500; line-height: 1.3; margin-top: 2px; overflow-wrap: anywhere; }
+.tile-count { margin-top: auto; padding-top: 6px; font-size: 13px; color: var(--muted); }
+.empty-note { grid-column: 1 / -1; color: var(--muted); padding: 24px 0; }
+
+.opts { display: grid; gap: 14px; margin-bottom: 28px; padding: 18px 0; border-block: 1px solid var(--line); }
+.switch { position: relative; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.track { width: 40px; height: 24px; border-radius: 12px; background: var(--line); position: relative; transition: background .15s; flex: none; }
+.track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--knob); transition: transform .15s; box-shadow: 0 1px 2px rgb(0 0 0 / .25); }
+.switch input:checked + .track { background: var(--accent); }
+.switch input:checked + .track::after { transform: translateX(16px); }
+.switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.btn { font: inherit; font-weight: 500; font-size: 15px; min-height: 44px; padding: 10px 18px; border-radius: 9px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.actions .btn { flex: 1 1 180px; }
+.foot-hint { margin: 18px 0 0; font-size: 13px; color: var(--muted); }
+kbd { font-family: var(--font-num); font-size: 12px; padding: 1px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--surface); color: var(--fg); }
+
+.qbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.stats { display: flex; gap: 14px; font-family: var(--font-num); font-size: 14px; font-variant-numeric: tabular-nums; }
+.stat.ok { color: var(--ok); }
+.stat.bad { color: var(--bad); }
+.progress { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.progress > div { height: 100%; width: 0; background: var(--accent); transition: width .25s; }
+.pcount { margin: 10px 0 18px; font-size: 13px; color: var(--muted); font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 28px clamp(18px, 5vw, 36px) 22px; }
+.eyebrow { min-height: 1.5em; font-size: 12px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.code { font-family: var(--font-num); font-weight: 500; font-size: clamp(76px, 24vw, 128px); line-height: 1; letter-spacing: -.03em; margin: 10px 0 24px; font-variant-numeric: tabular-nums; }
+.answer { width: 100%; font: inherit; font-size: 20px; padding: 10px 0 8px; color: var(--fg); background: transparent; border: 0; border-bottom: 4px double var(--fg); border-radius: 0; outline: none; }
+.answer::placeholder { color: var(--muted); opacity: .7; }
+.answer:focus { border-bottom-color: var(--accent); }
+.card.is-ok .answer { border-bottom-color: var(--ok); color: var(--ok); }
+.card.is-bad .answer { border-bottom-color: var(--bad); text-decoration: line-through; text-decoration-color: var(--bad); }
+.feedback { min-height: 84px; padding-top: 14px; font-size: 15px; overflow-wrap: anywhere; }
+.fb-title { font-weight: 600; font-size: 17px; }
+.is-ok .fb-title { color: var(--ok); }
+.is-bad .fb-title { color: var(--bad); }
+.fb-line { margin-top: 2px; }
+.fb-line.muted { color: var(--muted); font-size: 14px; }
+.qactions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; margin-top: 8px; }
+.hint { margin: 16px 0 0; font-size: 13px; color: var(--muted); text-align: right; }
+.shake { animation: shake .3s; }
+@keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+
+.big { display: flex; align-items: baseline; gap: 10px; font-family: var(--font-num); margin: 8px 0 6px; font-variant-numeric: tabular-nums; }
+#r-score { font-size: clamp(64px, 18vw, 96px); font-weight: 500; line-height: 1; letter-spacing: -.03em; }
+.of { font-size: 24px; color: var(--muted); }
+.mistakes { list-style: none; margin: 12px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.mistakes li { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.m-code { font-family: var(--font-num); font-weight: 500; font-size: 18px; }
+.m-name { font-weight: 500; overflow-wrap: anywhere; }
+.m-you { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+#r-list-h { margin-top: 32px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .shake { animation: none; }
+  .progress > div, .track, .track::after, .tile { transition: none; }
+}
+</style>
+
+<div class="app">
+  <div class="top"><span>Тренажер рахунків</span><span>План рахунків</span></div>
+
+  <section id="view-setup">
+    <h1>Вивчи план рахунків</h1>
+    <p class="lead">Бачиш номер рахунку, пишеш його назву. Обери класи й починай.</p>
+
+    <div class="section-head">
+      <h2>Класи</h2>
+      <button class="link" id="toggle-all" type="button">Вибрати всі</button>
+    </div>
+    <div id="classes" class="classes"><p class="empty-note">Завантаження бази рахунків…</p></div>
+
+    <div class="opts">
+      <label class="switch"><input type="checkbox" id="opt-shuffle"><span class="track"></span><span>Перемішувати рахунки</span></label>
+      <label class="switch"><input type="checkbox" id="opt-class"><span class="track"></span><span>Показувати назву класу як підказку</span></label>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="start" type="button" disabled>Почати</button>
+      <button class="btn" id="start-weak" type="button" hidden>Лише помилки</button>
+    </div>
+    <p class="foot-hint"><kbd>Enter</kbd> перевіряє відповідь, наступний <kbd>Enter</kbd> відкриває наступний рахунок.</p>
+  </section>
+
+  <section id="view-quiz" hidden>
+    <div class="qbar">
+      <button class="link" id="back" type="button">← Налаштування</button>
+      <div class="stats"><span class="stat ok">✓ <b id="n-ok">0</b></span><span class="stat bad">✗ <b id="n-bad">0</b></span></div>
+    </div>
+    <div class="progress" role="progressbar" aria-label="Прогрес"><div id="bar"></div></div>
+    <div class="pcount" id="pcount"></div>
+
+    <div class="card" id="card">
+      <div class="eyebrow" id="q-class"></div>
+      <div class="code" id="q-code"></div>
+      <input id="answer" class="answer" type="text" placeholder="Назва рахунку" aria-label="Назва рахунку" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+      <div class="feedback" id="feedback" aria-live="polite"></div>
+      <div class="qactions">
+        <button class="btn" id="dontknow" type="button">Не знаю</button>
+        <button class="btn primary" id="check" type="button">Перевірити</button>
+        <button class="btn primary" id="next" type="button" hidden>Далі</button>
+      </div>
+      <p class="hint"><kbd>Enter</kbd> перевірити, ще раз <kbd>Enter</kbd> далі</p>
+    </div>
+  </section>
+
+  <section id="view-result" hidden>
+    <h1 id="r-title"></h1>
+    <div class="big"><span id="r-score">0</span><span class="of" id="r-total"></span></div>
+    <p class="lead" id="r-note"></p>
+    <div class="actions">
+      <button class="btn primary" id="r-retry" type="button" hidden>Опрацювати помилки</button>
+      <button class="btn" id="r-again" type="button">Пройти ще раз</button>
+      <button class="btn" id="r-menu" type="button">Налаштування</button>
+    </div>
+    <h2 id="r-list-h">Помилки</h2>
+    <ul class="mistakes" id="r-list"></ul>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const V = { setup: $('view-setup'), quiz: $('view-quiz'), result: $('view-result') };
+  const KEY = 'tren-rahunkiv-v1';
+  const WORDS = ['рахунок', 'рахунки', 'рахунків'];
+  const pl = (n, f) => { const a = Math.abs(n) % 100, b = a % 10; if (a > 10 && a < 20) return f[2]; if (b > 1 && b < 5) return f[1]; if (b === 1) return f[0]; return f[2]; };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  let DB = null;
+  let R = null;
+  const S = { sel: new Set(), shuffle: true, showClass: true, weak: new Set() };
+
+  function readSaved() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({ sel: [...S.sel], shuffle: S.shuffle, showClass: S.showClass, weak: [...S.weak] })); } catch (e) {}
+  }
+
+  const classOf = id => DB.classes.find(c => c.id === id);
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  /* ---------- matching ---------- */
+  const norm = s => s.toLowerCase().replace(/ё/g, 'е').replace(/[’ʼ`´'‘]/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+  function accepted(a) {
+    const out = new Set();
+    [a.name, ...(a.alt || [])].forEach(n => {
+      out.add(norm(n));
+      out.add(norm(n.replace(/\([^)]*\)/g, ' ')));
+    });
+    out.delete('');
+    return [...out];
+  }
+  function lev(a, b) {
+    const m = a.length, n = b.length;
+    if (!m) return n; if (!n) return m;
+    let prev = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) {
+      const cur = [i];
+      for (let j = 1; j <= n; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      prev = cur;
+    }
+    return prev[n];
+  }
+  function judge(a, input) {
+    const n = norm(input);
+    const vs = accepted(a);
+    if (vs.includes(n)) return { ok: true, near: false };
+    for (const v of vs) {
+      const tol = v.length >= 24 ? 2 : v.length >= 8 ? 1 : 0;
+      if (tol && lev(n, v) <= tol) return { ok: true, near: true };
+    }
+    return { ok: false };
+  }
+
+  /* ---------- views ---------- */
+  function show(name) { for (const k in V) V[k].hidden = k !== name; window.scrollTo(0, 0); }
+
+  /* ---------- setup ---------- */
+  const selected = () => DB.accounts.filter(a => S.sel.has(a.class));
+  const weakList = () => DB.accounts.filter(a => S.weak.has(a.code));
+
+  function renderTiles() {
+    const box = $('classes');
+    box.textContent = '';
+    DB.classes.forEach(c => {
+      const n = DB.accounts.filter(a => a.class === c.id).length;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tile';
+      b.dataset.id = c.id;
+      b.innerHTML = `<span class="tile-n">Клас ${c.id}</span><span class="tile-name">${esc(c.name)}</span><span class="tile-count">${n} ${pl(n, WORDS)}</span>`;
+      b.addEventListener('click', () => {
+        S.sel.has(c.id) ? S.sel.delete(c.id) : S.sel.add(c.id);
+        save(); sync();
+      });
+      box.appendChild(b);
+    });
+  }
+  function sync() {
+    document.querySelectorAll('.tile').forEach(t => t.setAttribute('aria-pressed', S.sel.has(Number(t.dataset.id))));
+    const n = selected().length;
+    const st = $('start');
+    st.textContent = n ? `Почати · ${n} ${pl(n, WORDS)}` : 'Оберіть хоча б один клас';
+    st.disabled = !n;
+    $('toggle-all').textContent = S.sel.size === DB.classes.length ? 'Зняти вибір' : 'Вибрати всі';
+    const w = weakList().length;
+    const wb = $('start-weak');
+    wb.hidden = !w;
+    wb.textContent = `Лише помилки · ${w}`;
+    $('opt-shuffle').checked = S.shuffle;
+    $('opt-class').checked = S.showClass;
+  }
+
+  /* ---------- round ---------- */
+  function begin(list, mode) {
+    const l = list.slice();
+    if (S.shuffle) shuffle(l);
+    R = { source: list.slice(), list: l, i: 0, ok: 0, bad: 0, wrong: [], mode, phase: 'ask' };
+    show('quiz');
+    ask();
+  }
+  const modeLabel = () => R.mode === 'retry' ? 'Робота над помилками · ' : R.mode === 'weak' ? 'Мої помилки · ' : '';
+
+  function counters() {
+    $('n-ok').textContent = R.ok;
+    $('n-bad').textContent = R.bad;
+    const done = R.i + (R.phase === 'review' ? 1 : 0);
+    $('bar').style.width = (done / R.list.length * 100) + '%';
+    $('pcount').textContent = `${modeLabel()}${R.i + 1} / ${R.list.length}`;
+  }
+
+  function ask() {
+    const a = R.list[R.i];
+    R.phase = 'ask';
+    const c = classOf(a.class);
+    $('q-code').textContent = a.code;
+    $('q-class').textContent = S.showClass ? `Клас ${c.id} · ${c.name}` : '';
+    const inp = $('answer');
+    inp.value = '';
+    inp.readOnly = false;
+    $('card').className = 'card';
+    $('feedback').innerHTML = '';
+    $('check').hidden = false;
+    $('dontknow').hidden = false;
+    $('next').hidden = true;
+    counters();
+    inp.focus({ preventScroll: true });
+  }
+
+  function submit(skip) {
+    if (!R || R.phase !== 'ask') return;
+    const inp = $('answer');
+    const val = inp.value.trim();
+    if (!skip && !val) {
+      const card = $('card');
+      card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+      inp.focus();
+      return;
+    }
+    const a = R.list[R.i];
+    const j = skip ? { ok: false } : judge(a, val);
+    R.phase = 'review';
+    if (j.ok) { R.ok++; S.weak.delete(a.code); }
+    else { R.bad++; R.wrong.push({ a, val: skip ? '' : val }); S.weak.add(a.code); }
+    save();
+
+    let html;
+    if (j.ok) {
+      html = `<div class="fb-title">Вірно</div>`;
+      if (j.near) html += `<div class="fb-line">Точне написання: <b>${esc(a.name)}</b></div>`;
+    } else {
+      html = `<div class="fb-title">${skip ? 'Правильна відповідь' : 'Невірно'}</div><div class="fb-line">${skip ? '' : 'Правильно: '}<b>${esc(a.name)}</b></div>`;
+      if (val) html += `<div class="fb-line muted">Ваша відповідь: ${esc(val)}</div>`;
+    }
+    $('feedback').innerHTML = html;
+    $('card').className = 'card ' + (j.ok ? 'is-ok' : 'is-bad');
+    inp.readOnly = true;
+    $('check').hidden = true;
+    $('dontknow').hidden = true;
+    $('next').hidden = false;
+    counters();
+  }
+
+  function next() {
+    if (!R || R.phase !== 'review') return;
+    R.i++;
+    if (R.i >= R.list.length) finish(); else ask();
+  }
+
+  function finish() {
+    const total = R.list.length;
+    const pct = Math.round(R.ok / total * 100);
+    show('result');
+    $('r-score').textContent = R.ok;
+    $('r-total').textContent = '/ ' + total;
+    let title;
+    if (!R.wrong.length) title = R.mode === 'retry' ? 'Усі помилки опрацьовано' : 'Без жодної помилки';
+    else if (pct >= 90) title = 'Майже ідеально';
+    else if (pct >= 70) title = 'Добрий результат';
+    else title = 'Варто повторити';
+    $('r-title').textContent = title;
+    $('r-note').textContent = R.wrong.length
+      ? `Правильно ${pct}%. Помилок: ${R.wrong.length}. Опрацюйте їх окремим колом.`
+      : `Правильно ${pct}%.`;
+    const retry = $('r-retry');
+    retry.hidden = !R.wrong.length;
+    retry.textContent = `Опрацювати помилки · ${R.wrong.length}`;
+    retry.classList.toggle('primary', !!R.wrong.length);
+    $('r-again').classList.toggle('primary', !R.wrong.length);
+    $('r-list-h').hidden = !R.wrong.length;
+    const ul = $('r-list');
+    ul.innerHTML = R.wrong.map(w =>
+      `<li><span class="m-code">${esc(w.a.code)}</span><div><div class="m-name">${esc(w.a.name)}</div>${w.val ? `<div class="m-you">Ваша відповідь: ${esc(w.val)}</div>` : '<div class="m-you">Без відповіді</div>'}</div></li>`
+    ).join('');
+  }
+
+  /* ---------- events ---------- */
+  $('toggle-all').addEventListener('click', () => {
+    if (S.sel.size === DB.classes.length) S.sel.clear(); else DB.classes.forEach(c => S.sel.add(c.id));
+    save(); sync();
+  });
+  $('opt-shuffle').addEventListener('change', e => { S.shuffle = e.target.checked; save(); });
+  $('opt-class').addEventListener('change', e => { S.showClass = e.target.checked; save(); });
+  $('start').addEventListener('click', () => { const l = selected(); if (l.length) begin(l, 'all'); });
+  $('start-weak').addEventListener('click', () => { const l = weakList(); if (l.length) begin(l, 'weak'); });
+  $('check').addEventListener('click', () => submit(false));
+  $('dontknow').addEventListener('click', () => submit(true));
+  $('next').addEventListener('click', next);
+  $('back').addEventListener('click', () => { show('setup'); sync(); });
+  $('r-retry').addEventListener('click', () => begin(R.wrong.map(w => w.a), 'retry'));
+  $('r-again').addEventListener('click', () => begin(R.source, R.mode));
+  $('r-menu').addEventListener('click', () => { show('setup'); sync(); });
+
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.repeat || e.isComposing) return;
+    if (e.target.closest && e.target.closest('button')) return;
+    if (!V.quiz.hidden) {
+      e.preventDefault();
+      if (R.phase === 'ask') submit(false); else next();
+    } else if (!V.result.hidden) {
+      e.preventDefault();
+      (R.wrong.length ? $('r-retry') : $('r-again')).click();
+    } else if (!V.setup.hidden && DB) {
+      if (!$('start').disabled && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); $('start').click(); }
+    }
+  });
+
+  /* ---------- boot ---------- */
+  fetch('accounts.json')
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(data => {
+      DB = data;
+      const saved = readSaved();
+      const ids = DB.classes.map(c => c.id);
+      const sel = (saved.sel || ids).filter(id => ids.includes(id));
+      S.sel = new Set(sel.length ? sel : ids);
+      S.shuffle = saved.shuffle !== false;
+      S.showClass = saved.showClass !== false;
+      const codes = new Set(DB.accounts.map(a => a.code));
+      S.weak = new Set((saved.weak || []).filter(c => codes.has(c)));
+      renderTiles();
+      sync();
+    })
+    .catch(() => {
+      $('classes').innerHTML = '<p class="empty-note">Не вдалося завантажити базу рахунків (accounts.json). Оновіть сторінку.</p>';
+    });
+})();
+</script>
+
+</body></html>
